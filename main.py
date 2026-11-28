@@ -309,20 +309,15 @@ class Plugin:
 
     async def reload(self) -> dict:
         def work():
-            st = _state()
-            preset = st.get("last_preset") or _service_preset()
-            if not preset:
-                return {"ok": False, "error": "No earlier model to reload."}
+            if not os.path.exists(SWITCHER):
+                return {"ok": False, "error": "Uber Watch for the desktop is not installed."}
             Plugin.busy = "Loading"
             try:
-                r = _run(["timeout", "600", STRATA, "launch", "--preset", preset, "--tune", "skip", "--no-tui", "--yes"], 620)
+                # the one chooser: stops whatever is loaded first and loads the model that was loaded last (never a second model beside it)
+                r = _run([SWITCHER, "reload"], 1900)
             finally:
                 Plugin.busy = ""
             if r.returncode != 0:
-                return {"ok": False, "error": f"Loading failed (exit {r.returncode})."}
-            if _state().get("paused_by_unload"):
-                _set_paused(False)
-                _sc("start", UNIT)
-                _save(paused_by_unload=False)
+                return {"ok": False, "error": (r.stderr.strip() or f"Loading failed (exit {r.returncode}).")[:160]}
             return {"ok": True}
         return await self._off(work)
